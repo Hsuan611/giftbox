@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匿名禮物盒（同步版）</title>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<style>
+body { font-family: system-ui; background:#0b1020; color:#fff; padding:20px }
+.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px }
+.box { background:#162040; padding:15px; border-radius:10px }
+button { width:100%; margin-top:10px; padding:8px }
+</style>
+</head>
+<body>
+<!-- 🔲 輸入視窗 -->
+<div id="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6);">
+  <div style="
+    background:#162040;
+    max-width:420px;
+    margin:10vh auto;
+    padding:20px;
+    border-radius:12px;
+  ">
+    <h3 id="modalTitle">放入內容</h3>
+
+    <label>第一句話</label>
+    <textarea id="input1" rows="3" style="width:100%; margin-bottom:10px;"></textarea>
+
+    <label>第二句話</label>
+    <textarea id="input2" rows="3" style="width:100%;"></textarea>
+
+    <div style="margin-top:15px; display:flex; gap:10px;">
+      <button onclick="closeModal()">取消</button>
+      <button onclick="previewContent()">預覽</button>
+    </div>
+  </div>
+</div>
+
+<!-- 🔍 預覽確認視窗 -->
+<div id="preview" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6);">
+  <div style="
+    background:#162040;
+    max-width:420px;
+    margin:10vh auto;
+    padding:20px;
+    border-radius:12px;
+  ">
+    <h3>請確認內容</h3>
+    <p id="previewText"></p>
+
+    <div style="margin-top:15px; display:flex; gap:10px;">
+      <button onclick="backToEdit()">返回修改</button>
+      <button onclick="submitContent()">確定送出</button>
+    </div>
+  </div>
+</div>
+
+<h2>🎁 匿名禮物盒（多人同步）</h2>
+<p>🈶 全部放滿才能抽</p>
+
+<div class="grid" id="grid"></div>
+
+<script>
+/* 🔥 貼上你的 Firebase 設定（只改這裡） */
+const firebaseConfig = {
+  apiKey: "AIzaSyDCfgnsR0L3wM738dxRYWHt14gpvEBQtOQ",
+  authDomain: "gift-box-20fa3.firebaseapp.com",
+  projectId: "gift-box-20fa3",
+  storageBucket: "gift-box-20fa3.firebasestorage.app",
+  messagingSenderId: "1046270619812",
+  appId: "1:1046270619812:web:50bf88fd41a35e0e32f631",
+  measurementId: "G-GXCGKXGSNC"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const docRef = db.collection("giftbox").doc("room-1");
+
+/* 初始化資料 */
+docRef.get().then(doc => {
+  if (!doc.exists) {
+    docRef.set({
+      boxes: Array(6).fill({status:"🈳", content:null})
+    });
+  }
+});
+
+/* 即時監聽 */
+docRef.onSnapshot(doc => {
+  render(doc.data().boxes);
+});
+let currentIndex = null;
+let currentBoxes = null;
+
+function render(boxes) {
+  currentBoxes = boxes;
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+
+  boxes.forEach((b, i) => {
+    const d = document.createElement("div");
+    d.className = "box";
+    d.innerHTML = `
+      <h3>盒子 ${i + 1} ${b.status}</h3>
+      <button onclick="action(${i})">
+        ${b.status === "🈳" ? "放入" : "打開"}
+      </button>
+    `;
+    grid.appendChild(d);
+  });
+}
+
+async function action(i) {
+  const snap = await docRef.get();
+  currentBoxes = snap.data().boxes;
+  currentIndex = i;
+
+  // 放入
+  if (currentBoxes[i].status === "🈳") {
+    document.getElementById("input1").value = "";
+    document.getElementById("input2").value = "";
+    document.getElementById("modal").style.display = "block";
+    return;
+  }
+
+  // 抽取
+  alert(
+    "你抽到的內容：\n\n" +
+    currentBoxes[i].content[0] + "\n" +
+    currentBoxes[i].content[1]
+  );
+
+  currentBoxes[i] = { status: "🈳", content: null };
+  await docRef.update({ boxes: currentBoxes });
+}
+
+/* ===== Modal 控制 ===== */
+
+function closeModal() {
+  document.getElementById("modal").style.display = "none";
+}
+
+function previewContent() {
+  const a = input1.value.trim();
+  const b = input2.value.trim();
+
+  if (!a || !b) {
+    alert("兩句話都要填");
+    return;
+  }
+
+  document.getElementById("previewText").innerText =
+    "第一句：\n" + a + "\n\n第二句：\n" + b;
+
+  document.getElementById("modal").style.display = "none";
+  document.getElementById("preview").style.display = "block";
+}
+
+function backToEdit() {
+  document.getElementById("preview").style.display = "none";
+  document.getElementById("modal").style.display = "block";
+}
+
+async function submitContent() {
+  const a = input1.value.trim();
+  const b = input2.value.trim();
+
+  currentBoxes[currentIndex] = {
+    status: "🈶",
+    content: [a, b]
+  };
+
+  await docRef.update({ boxes: currentBoxes });
+
+  document.getElementById("preview").style.display = "none";
+}
+
+</script>
+</body>
+</html>
