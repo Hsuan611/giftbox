@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匿名禮物盒（同步版）</title>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<style>
+body { font-family: system-ui; background:#0b1020; color:#fff; padding:20px }
+.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px }
+.box { background:#162040; padding:15px; border-radius:10px }
+button { width:100%; margin-top:10px; padding:8px }
+</style>
+</head>
+<body>
+
+<h2>🎁 匿名禮物盒（多人同步）</h2>
+<p>🈶 全部放滿才能抽</p>
+
+<div class="grid" id="grid"></div>
+
+<script>
+/* 🔥 貼上你的 Firebase 設定（只改這裡） */
+const firebaseConfig = {
+  apiKey: "AIzaSyDCfgnsR0L3wM738dxRYWHt14gpvEBQtOQ",
+  authDomain: "gift-box-20fa3.firebaseapp.com",
+  projectId: "gift-box-20fa3",
+  storageBucket: "gift-box-20fa3.firebasestorage.app",
+  messagingSenderId: "1046270619812",
+  appId: "1:1046270619812:web:50bf88fd41a35e0e32f631",
+  measurementId: "G-GXCGKXGSNC"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const docRef = db.collection("giftbox").doc("test-room");
+
+/* 初始化資料 */
+docRef.get().then(doc => {
+  if (!doc.exists) {
+    docRef.set({
+      boxes: Array(6).fill({status:"🈳", content:null})
+    });
+  }
+});
+
+/* 即時監聽 */
+docRef.onSnapshot(doc => {
+  render(doc.data().boxes);
+});
+
+function render(boxes) {
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  const full = boxes.every(b => b.status==="🈶");
+
+  boxes.forEach((b,i)=>{
+    const d = document.createElement("div");
+    d.className="box";
+    d.innerHTML = `
+      <h3>盒子 ${i+1} ${b.status}</h3>
+      <button onclick="action(${i})">${b.status==="🈳"?"放入":"打開"}</button>
+    `;
+    grid.appendChild(d);
+  });
+
+  window.action = async (i)=>{
+    const snap = await docRef.get();
+    const boxes = snap.data().boxes;
+
+    if (boxes[i].status==="🈳") {
+      const a = prompt("第一句話");
+      const b = prompt("第二句話");
+      if (!a || !b) return;
+      boxes[i]={status:"🈶", content:[a,b]};
+    } else {
+      if (!full) return alert("還沒全滿");
+      alert(boxes[i].content.join("\n"));
+      boxes[i]={status:"🈳", content:null};
+    }
+    docRef.update({boxes});
+  }
+}
+</script>
+</body>
+</html>
